@@ -21,6 +21,32 @@ impl Term {
         }
     }
 
+    fn from_str (val: &str) -> Self {
+        let mut bits: Vec<Bit> = Vec::new();
+        let bytes = val.as_bytes();
+        for byte in bytes {
+            if *byte == b'0' {
+                bits.push(Bit::FALSE);
+            } else if *byte == b'1' {
+                bits.push(Bit::TRUE);
+            }
+        }
+
+        Term {
+            bits,
+            marked: false
+        }
+    }
+
+    fn from_str_vec(term_strings: Vec<&str>) -> Vec<Self> {
+        let mut terms: Vec<Term> = Vec::new();
+        for term in term_strings {
+            terms.push(Term::from_str(term));
+        }
+
+        terms
+    }
+
     fn ones (&self) -> usize {
         let mut count: usize = 0;
         for bit in &self.bits {
@@ -51,7 +77,7 @@ impl Term {
         Some(Term::from(new_bits))
     }
 
-    fn mark (&mut self) {
+    fn mark(&mut self) {
         self.marked = true;
     }
 
@@ -60,27 +86,28 @@ impl Term {
     }
 }
 
-fn init_list (list: &mut Vec<Vec<Term>>) {
-    for _ in 0..TERMLEN {
+fn init_list(list: &mut Vec<Vec<Term>>) {
+    for _ in 0..=TERMLEN {
         list.push(Vec::new());
     }
 }
 
-fn sort_terms (terms: &Vec<Term>) -> Vec<Vec<Term>> {
+fn sort_terms(terms: &Vec<Term>) -> Vec<Vec<Term>> {
 
     let mut list: Vec<Vec<Term>> = Vec::new();
     init_list(&mut list);
 
     for term in terms {
-        list[term.ones() - 1].push(Term::from(term.bits.clone()));
+        list[term.ones()].push(Term::from(term.bits.clone()));
     }
 
     list
 }
 
-fn eval_list (list: &mut Vec<Vec<Term>>) -> Vec<Term> {
+fn eval_list(list: &mut Vec<Vec<Term>>) -> (Vec<Term>, bool) {
 
     let mut new_terms: Vec<Term> = Vec::new();
+    let mut is_empty = true;
 
     for g_idx in 0..(list.len().saturating_sub(1)) {
         let (group, next) = list.split_at_mut(g_idx + 1);
@@ -94,17 +121,52 @@ fn eval_list (list: &mut Vec<Vec<Term>>) -> Vec<Term> {
                     term.mark();
                     cmp_term.mark();
                     new_terms.push(new_term);
+                    is_empty = false;
                 }
             }
         }
     }
 
-    new_terms
+    (new_terms, is_empty)
+}
+
+fn get_prime_implicants(lists: Vec<Vec<Vec<Term>>>) -> Vec<Term> {
+    let mut prime_implicants: Vec<Term> = Vec::new();
+    for list in lists {
+        for group in list {
+            for el in group {
+                if !el.is_marked() {
+                    prime_implicants.push(el);
+                }
+            }
+        }
+    }
+
+    prime_implicants
+}
+
+fn phase_one(terms: Vec<Term>) -> Vec<Term> {
+    let mut lists: Vec<Vec<Vec<Term>>> = Vec::new();
+
+    let mut curr_terms = terms;
+
+    loop {
+        let mut new_list = sort_terms(&curr_terms);
+        let (new_terms, is_empty) = eval_list(&mut new_list);
+
+        lists.push(new_list);
+        if is_empty {
+            break;
+        }
+        curr_terms = new_terms;
+
+    }
+
+    get_prime_implicants(lists)
 }
 
 fn main() {
-    let terms = vec![Term::from(vec![Bit::TRUE, Bit::FALSE, Bit::TRUE, Bit::FALSE]), Term::from(vec![Bit::FALSE, Bit::FALSE, Bit::TRUE, Bit::FALSE])];
-    let mut list = sort_terms(&terms);
-    let new_terms = eval_list(&mut list);
-    println!("{:?}", new_terms);
+    let terms = Term::from_str_vec(vec!["0001", "0011", "1010", "1110", "1011", "1111"]);
+    let prime_implicants = phase_one(terms);
+    println!("{:?}", prime_implicants);
 }
