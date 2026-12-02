@@ -1,80 +1,76 @@
-const TERMLEN: u8 = 4;
+use std::str::FromStr;
+
+const TERMLEN: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Bit {
-    DC,
-    TRUE,
-    FALSE,
+    Zero,
+    One,
+    DontCare,
 }
 
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 struct Term {
     bits: Vec<Bit>,
     marked: bool,
 }
 
+impl From<Vec<Bit>> for Term {
+    fn from(bits: Vec<Bit>) -> Self {
+        Self { bits, marked: false }
+    }
+}
+
+impl FromStr for Term {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.len() != TERMLEN {
+            return Err(format!("expected {TERMLEN} bits, got {}", s.len()));
+        }
+
+        let bits = s
+            .bytes()
+            .map(|b| match b {
+                b'0' => Ok(Bit::Zero),
+                b'1' => Ok(Bit::One),
+                _ => Err(format!("invalid bit character: {}", b as char)),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(Term::from(bits))
+    }
+}
+
 impl Term {
-    fn from (bits: Vec<Bit>) -> Self {
-        Term {
-            bits,
-            marked: false
-        }
+    fn ones(&self) -> usize {
+        self.bits.iter().filter(|&&b| b == Bit::One).count()
     }
 
-    fn from_str (val: &str) -> Self {
-        let mut bits: Vec<Bit> = Vec::new();
-        let bytes = val.as_bytes();
-        for byte in bytes {
-            if *byte == b'0' {
-                bits.push(Bit::FALSE);
-            } else if *byte == b'1' {
-                bits.push(Bit::TRUE);
-            }
+    fn combine(&self, other: &Term) -> Option<Term> {
+        if self.bits.len() != other.bits.len() {
+            return None;
         }
 
-        Term {
-            bits,
-            marked: false
-        }
-    }
+        let mut diff_count = 0;
+        let mut combined = Vec::with_capacity(self.bits.len());
 
-    fn from_str_vec(term_strings: Vec<&str>) -> Vec<Self> {
-        let mut terms: Vec<Term> = Vec::new();
-        for term in term_strings {
-            terms.push(Term::from_str(term));
-        }
-
-        terms
-    }
-
-    fn ones (&self) -> usize {
-        let mut count: usize = 0;
-        for bit in &self.bits {
-            if let Bit::TRUE = bit {
-                count += 1;
-            }
-        }
-
-        count
-    }
-
-    fn simple_consenus (&self, t: &Term) -> Option<Term> {
-        let mut new_bits: Vec<Bit> = Vec::new();
-        let mut found_consenus = false;
-        for i in 0..self.bits.len() {
-            if (self.bits[i] == Bit::FALSE && t.bits[i] == Bit::TRUE) || (self.bits[i] == Bit::TRUE && t.bits[i] == Bit::FALSE) {
-                if found_consenus {
-                    return None;
-                } else {
-                    found_consenus = true;
-                    new_bits.push(Bit::DC);
+        for (&a, &b) in self.bits.iter().zip(&other.bits) {
+            match (a, b) {
+                (Bit::DontCare, Bit::DontCare) => combined.push(Bit::DontCare),
+                (Bit::DontCare, _) | (_, Bit::DontCare) => return None,
+                (x, y) if x == y => combined.push(x),
+                _ => {
+                    diff_count += 1;
+                    if diff_count > 1 {
+                        return None;
+                    }
+                    combined.push(Bit::DontCare);
                 }
-            } else {
-                new_bits.push(self.bits[i]);
             }
         }
 
-        Some(Term::from(new_bits))
+        (diff_count == 1).then(|| Term::from(combined))
     }
 
     fn mark(&mut self) {
@@ -86,27 +82,21 @@ impl Term {
     }
 }
 
-fn init_list(list: &mut Vec<Vec<Term>>) {
-    for _ in 0..=TERMLEN {
-        list.push(Vec::new());
-    }
-}
+fn sort_terms(terms: Vec<Term>) -> Vec<Vec<Term>> {
 
-fn sort_terms(terms: &Vec<Term>) -> Vec<Vec<Term>> {
-
-    let mut list: Vec<Vec<Term>> = Vec::new();
-    init_list(&mut list);
+    let mut buckets: Vec<Vec<Term>> = (0..=TERMLEN).map(|_| Vec::new()).collect();
 
     for term in terms {
-        list[term.ones()].push(Term::from(term.bits.clone()));
+        let idx = term.ones().min(TERMLEN);
+        buckets[idx].push(term);
     }
 
-    list
+    buckets
 }
 
-fn eval_list(list: &mut Vec<Vec<Term>>) -> (Vec<Term>, bool) {
+fn eval_list(list: &mut [Vec<Term>]) -> Vec<Term> {
 
-    let mut new_terms: Vec<Term> = Vec::new();
+    let mut next_terms: Vec<Term> = Vec::new();
     let mut is_empty = true;
 
     for g_idx in 0..(list.len().saturating_sub(1)) {
@@ -117,56 +107,50 @@ fn eval_list(list: &mut Vec<Vec<Term>>) -> (Vec<Term>, bool) {
 
         for term in curr_group.iter_mut() {
             for cmp_term in next_group.iter_mut() {
-                if let Some(new_term) = term.simple_consenus(cmp_term) {
+                if let Some(combined) = term.combine(cmp_term) {
                     term.mark();
                     cmp_term.mark();
-                    new_terms.push(new_term);
-                    is_empty = false;
+                    if !next_terms.contains(&combined) {
+                        next_terms.push(combined);
+                    }
                 }
             }
         }
     }
 
-    (new_terms, is_empty)
+    next_terms
 }
 
 fn get_prime_implicants(lists: Vec<Vec<Vec<Term>>>) -> Vec<Term> {
-    let mut prime_implicants: Vec<Term> = Vec::new();
-    for list in lists {
-        for group in list {
-            for el in group {
-                if !el.is_marked() {
-                    prime_implicants.push(el);
-                }
-            }
-        }
-    }
-
-    prime_implicants
+    lists
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|term| !term.is_marked())
+        .collect()
 }
 
 fn phase_one(terms: Vec<Term>) -> Vec<Term> {
-    let mut lists: Vec<Vec<Vec<Term>>> = Vec::new();
-
+    let mut lists = Vec::new();
     let mut curr_terms = terms;
 
-    loop {
-        let mut new_list = sort_terms(&curr_terms);
-        let (new_terms, is_empty) = eval_list(&mut new_list);
-
-        lists.push(new_list);
-        if is_empty {
-            break;
-        }
-        curr_terms = new_terms;
-
+    while !curr_terms.is_empty() {
+        let mut grouped = sort_terms(curr_terms);
+        curr_terms = eval_list(&mut grouped);
+        lists.push(grouped);
     }
 
     get_prime_implicants(lists)
 }
 
-fn main() {
-    let terms = Term::from_str_vec(vec!["0001", "0011", "1010", "1110", "1011", "1111"]);
+fn parse_terms(raw_terms: &[&str]) -> Result<Vec<Term>, String> {
+    raw_terms.iter().map(|s| s.parse::<Term>()).collect()
+}
+
+fn main() -> Result<(),  String> {
+    let terms = parse_terms(&["0001", "0011", "1010", "1110", "1011", "1111"])?;
     let prime_implicants = phase_one(terms);
-    println!("{:?}", prime_implicants);
+    println!("Results:");
+    println!("Prime implicants: {prime_implicants:#?}");
+    Ok(())
 }
