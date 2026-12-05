@@ -1,16 +1,49 @@
 use std::ops::Index;
 
+#[derive(PartialEq,Debug,Eq,Copy,Clone)]
+enum Bit{
+    Zero,
+    One,
+    DontCare
+}
+
+
 #[derive(Debug, Clone,Copy,PartialEq, Eq)]
 struct Term (
-    [u8; 4]
+    [Bit; 4]
 );
 impl Term {
     fn new(x0:u8,x1:u8,x2:u8,x3:u8) -> Self {
-        Term([x0,x1,x2,x3])
+        let mut x_0 ;
+        let mut x_1 ;
+        let mut x_2 ;
+        let mut x_3 ;
+        match x0 {
+            0 =>  x_0 = Bit::Zero,
+            1 =>  x_0 = Bit::One,
+            _ =>  x_0 = Bit::DontCare,
+        }
+        match x1 {
+            0 =>  x_1 = Bit::Zero,
+            1 =>  x_1 = Bit::One,
+            _ =>  x_1 = Bit::DontCare,
+        }
+        match x2 {
+            0 =>  x_2 = Bit::Zero,
+            1 =>  x_2 = Bit::One,
+            _ =>  x_2 = Bit::DontCare,
+        }
+        match x3 {
+            0 =>  x_3 = Bit::Zero,
+            1 =>  x_3 = Bit::One,
+            _ =>  x_3 = Bit::DontCare,
+        }
+
+        Term([x_0,x_1,x_2,x_3])
     }
 }
 impl Index<usize> for Term {
-    type Output = u8;
+    type Output = Bit;
 
     fn index(&self, index: usize) -> &Self::Output {
         &self.0[index]
@@ -31,16 +64,16 @@ impl List {
     fn insert(&mut self, term: Term) {
         let mut count = 0;
 
-        if term[0] == 1 {
+        if term[0] == Bit::One {
             count += 1;
         }
-        if term[1] == 1 {
+        if term[1] == Bit::One {
             count += 1;
         }
-        if term[2] == 1 {
+        if term[2] == Bit::One {
             count += 1;
         }
-        if term[3] == 1 {
+        if term[3] == Bit::One {
             count += 1;
         }
 
@@ -82,7 +115,7 @@ impl Primimplicants {
     }
 }
 
-fn check_3of4_same(term1: [u8; 4], term2: [u8; 4]) -> Option<usize> {
+fn check_3of4_same(term1: [Bit; 4], term2: [Bit; 4]) -> Option<usize> {
     let mut same = 0;
     let mut different_index = None;
 
@@ -111,7 +144,7 @@ fn transform_list(listprev: List) -> (List,Primimplicants) {
             for next_term in next_group {
                 if let Some(j) = check_3of4_same(term.0,next_term.0) {
                     let mut sum_term = *term;
-                    sum_term.0[j as usize] = 8;
+                    sum_term.0[j as usize] = Bit::DontCare;
                     list_next.insert(sum_term);
                     used = true;
                     used_terms.push(*term);
