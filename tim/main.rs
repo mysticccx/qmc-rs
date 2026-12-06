@@ -139,6 +139,22 @@ impl Primimplicants {
             term.pretty_print();
         }
     }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+#[derive(Debug)]
+struct Table(
+    Vec<Vec<char>>,
+);
+
+impl Table {
+    fn new(all:Vec<Term>, prims:Primimplicants) -> Self {
+        Table(
+            vec![vec![' ';all.len()];prims.len()]
+        )
+
+    }
 }
 
 
@@ -193,10 +209,10 @@ fn transform_list(listprev: &List) -> (List,Primimplicants) {
     (list_next,prims)
 }
 
-fn calculate_term_full(termlist: Vec<Term>){
+fn calculate_prims_full(termlist: Vec<Term>) {
     let mut primimplikanten :Primimplicants = Primimplicants::new();
     let mut current_list:List = List::new();
-    current_list.insert_vec(termlist);
+    current_list.insert_vec(termlist.clone());
     while !current_list.empty() {
 
         current_list.pretty_print();
@@ -206,6 +222,8 @@ fn calculate_term_full(termlist: Vec<Term>){
     }
     primimplikanten.pretty_print();
 
+    let tabelle = Table::new(termlist,primimplikanten);
+    println!("{:?}", tabelle);
 }
 
 
@@ -221,7 +239,8 @@ fn main(){
     let term9 = Term::new(vec![1,1,1,1]);
 
     let all_terms = vec![term1,term2,term3,term4,term5,term6,term7,term8,term9,];
-    calculate_term_full(all_terms);
+    calculate_prims_full(all_terms);
+
 
 
 }
