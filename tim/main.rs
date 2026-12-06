@@ -1,6 +1,6 @@
 use std::ops::Index;
 
-#[derive(PartialEq,Debug,Eq,Copy,Clone)]
+#[derive(PartialEq,Debug,Eq,Clone)]
 enum Bit{
     Zero,
     One,
@@ -8,38 +8,36 @@ enum Bit{
 }
 
 
-#[derive(Debug, Clone,Copy,PartialEq, Eq)]
+#[derive(Debug, Clone,PartialEq, Eq)]
 struct Term (
-    [Bit; 4]
+    Vec<Bit>,
 );
 impl Term {
-    fn new(x0:u8,x1:u8,x2:u8,x3:u8) -> Self {
-        let mut x_0 ;
-        let mut x_1 ;
-        let mut x_2 ;
-        let mut x_3 ;
-        match x0 {
-            0 =>  x_0 = Bit::Zero,
-            1 =>  x_0 = Bit::One,
-            _ =>  x_0 = Bit::DontCare,
-        }
-        match x1 {
-            0 =>  x_1 = Bit::Zero,
-            1 =>  x_1 = Bit::One,
-            _ =>  x_1 = Bit::DontCare,
-        }
-        match x2 {
-            0 =>  x_2 = Bit::Zero,
-            1 =>  x_2 = Bit::One,
-            _ =>  x_2 = Bit::DontCare,
-        }
-        match x3 {
-            0 =>  x_3 = Bit::Zero,
-            1 =>  x_3 = Bit::One,
-            _ =>  x_3 = Bit::DontCare,
-        }
+    fn new(input:Vec<u8>) -> Self {
+        let mut value:Bit;
+        let mut result:Vec<Bit> = Vec::new();
+        for digit in input {
+            match digit {
+                0 =>  value = Bit::Zero,
+                1 =>  value = Bit::One,
+                _ =>  value = Bit::DontCare,
+            }
+            result.push(value);
 
-        Term([x_0,x_1,x_2,x_3])
+        }
+        Term(result)
+
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+impl<'a> IntoIterator for &'a Term {
+    type Item = &'a Bit;
+    type IntoIter = std::slice::Iter<'a, Bit>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }
 impl Index<usize> for Term {
@@ -58,32 +56,29 @@ struct List (
 impl List {
     fn new() -> Self {
         List (
-            vec![vec![];5],
+            vec![vec![]],
         )
     }
     fn insert(&mut self, term: Term) {
+        while self.0.len() < term.len() {
+            self.0.push(vec![]);
+        }
         let mut count = 0;
+        for bit_digit in &term{
+            if *bit_digit == Bit::One {
+                count += 1;
+            }
+        }
+        println!("{:?} in {:?}", term, self);
+        self.0[count].push(term);
 
-        if term[0] == Bit::One {
-            count += 1;
-        }
-        if term[1] == Bit::One {
-            count += 1;
-        }
-        if term[2] == Bit::One {
-            count += 1;
-        }
-        if term[3] == Bit::One {
-            count += 1;
-        }
-
-        match count {
-            0 => self.0[0].push(term),
-            1 => self.0[1].push(term),
-            2 => self.0[2].push(term),
-            3 => self.0[3].push(term),
-            4 => self.0[4].push(term),
-            _ => println!("fehlerhafte Gruppe"),
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn insert_vec(&mut self, terms: Vec<Term>) {
+        for term in terms {
+            self.insert(term);
         }
     }
     fn pretty_print(&self) {
@@ -110,12 +105,17 @@ impl Primimplicants {
             self.0.push(term);
         }
     }
+    fn insert_vec(&mut self, terms: Vec<Term>) {
+        for term in terms {
+            self.insert(term);
+        }
+    }
     fn remove(&mut self, term_remove: &Term) {
         self.0.retain(|term| term != term_remove);
     }
 }
 
-fn check_3of4_same(term1: [Bit; 4], term2: [Bit; 4]) -> Option<usize> {
+fn check_1diff_same(term1: Vec<Bit>, term2: Vec<Bit>) -> Option<usize> {
     let mut same = 0;
     let mut different_index = None;
 
@@ -133,46 +133,65 @@ fn check_3of4_same(term1: [Bit; 4], term2: [Bit; 4]) -> Option<usize> {
     }
 }
 
-fn transform_list(listprev: List) -> (List,Primimplicants) {
+fn transform_list(listprev: &List) -> (List,Vec<Term>) {
     let mut list_next: List = List::new();
-    let mut prims: Primimplicants = Primimplicants::new();
+    let mut prims: Vec<Term> = Vec::new();
     let mut used_terms: Vec<Term> = vec![];
     for (i, group) in listprev.0.iter().enumerate().take(4) {
         let next_group = &listprev.0[i + 1];
         for term in group {
             let mut used = false;
             for next_term in next_group {
-                if let Some(j) = check_3of4_same(term.0,next_term.0) {
-                    let mut sum_term = *term;
+                if let Some(j) = check_1diff_same(term.0.clone(),next_term.0.clone()) {
+                    let mut sum_term = term.clone();
                     sum_term.0[j as usize] = Bit::DontCare;
                     list_next.insert(sum_term);
                     used = true;
-                    used_terms.push(*term);
-                    used_terms.push(*next_term);
+                    used_terms.push(term.clone());
+                    used_terms.push(next_term.clone());
                 }
             }
             if !used {
-                prims.insert(*term);
+                prims.push(term.clone());
             }
         }
     }
     for element in used_terms {
-        prims.remove(&element);
+        prims.retain(|prims| *prims != element);
     }
     (list_next,prims)
 }
 
-fn main(){
-    let term1 = Term::new(0,0,0,1);
-    let term2 = Term::new(0,0,1,1);
-    let term3 = Term::new(0,1,0,1);
-    let term4 = Term::new(1,0,1,0);
-    let term5 = Term::new(1,1,0,0);
-    let term6 = Term::new(1,0,1,1);
-    let term7 = Term::new(1,1,0,1);
-    let term8 = Term::new(1,1,1,0);
-    let term9 = Term::new(1,1,1,1);
+fn calculate_term_full(termlist: Vec<Term>){
+    let mut primimplikanten :Vec<Term> = vec![];
+    let mut current_list:List = List::new();
+    current_list.insert_vec(termlist);
+    while current_list.len() > 0 {
+        let (current_list,prims) = transform_list(&current_list);
+        for implicant in prims{
+            primimplikanten.push(implicant);
+        }
+    }
+    println!("{:?}", primimplikanten);
 
+}
+
+
+fn main(){
+    let term1 = Term::new(vec![0,0,0,1]);
+    let term2 = Term::new(vec![0,0,1,1]);
+    let term3 = Term::new(vec![0,1,0,1]);
+    let term4 = Term::new(vec![1,0,1,0]);
+    let term5 = Term::new(vec![1,1,0,0]);
+    let term6 = Term::new(vec![1,0,1,1]);
+    let term7 = Term::new(vec![1,1,0,1]);
+    let term8 = Term::new(vec![1,1,1,0]);
+    let term9 = Term::new(vec![1,1,1,1]);
+
+    let all_terms = vec![term1,term2,term3,term4,term5,term6,term7,term8,term9,];
+    calculate_term_full(all_terms);
+
+/*
     let mut list1 = List::new();
     list1.insert(term1);
     list1.insert(term2);
@@ -200,5 +219,5 @@ fn main(){
     println!("{:?}",prim2);
     println!("{:?}",prim3);
 
-
+*/
 }
