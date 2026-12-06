@@ -110,6 +110,37 @@ impl List {
         return true;
     }
 }
+struct Primimplicants(
+    Vec<Term>
+);
+impl Primimplicants {
+    fn new() -> Self {
+        Primimplicants(
+            vec![]
+        )
+    }
+    fn insert(&mut self, term: Term){
+        self.0.push(term);
+    }
+    fn append_prims(&mut self, prims: Primimplicants) {
+        for prim in prims.0 {
+            self.insert(prim);
+        }
+    }
+    fn remove_element(&mut self,term: Term) {
+            self.0.retain(|item| *item != term);
+
+    }
+    fn pretty_print(&self) {
+        println!();
+        println!("--------------");
+        println!("Primimplikanten");
+        for term in &self.0 {
+            term.pretty_print();
+        }
+    }
+}
+
 
 fn check_1diff_same(term1: Vec<Bit>, term2: Vec<Bit>) -> Option<usize> {
     let mut same = 0;
@@ -128,17 +159,14 @@ fn check_1diff_same(term1: Vec<Bit>, term2: Vec<Bit>) -> Option<usize> {
         None
     }
 }
-fn pretty_print(terms: &Vec<Term>) {
-    for term in terms {
-        term.pretty_print();
-    }
-}
 
-fn transform_list(listprev: &List) -> (List,Vec<Term>) {
+
+fn transform_list(listprev: &List) -> (List,Primimplicants) {
     let mut list_next: List = List::new();
-    let mut prims: Vec<Term> = Vec::new();
+    //let mut prims: Vec<Term> = Vec::new();
+    let mut prims: Primimplicants = Primimplicants::new();
     let mut used_terms: Vec<Term> = vec![];
-    for (i, group) in listprev.0.iter().enumerate().take(4) {
+    for (i, group) in listprev.0.iter().enumerate().take(listprev.0.len()-1) {
         let next_group = &listprev.0[i + 1];
         for term in group {
             let mut used = false;
@@ -153,42 +181,30 @@ fn transform_list(listprev: &List) -> (List,Vec<Term>) {
                 }
             }
             if !used {
-                prims.push(term.clone());
+                prims.insert(term.clone());
+                //prims.push(term.clone());
             }
         }
     }
     for element in used_terms {
-        prims.retain(|prims| *prims != element);
+        //prims.retain(|prims| *prims != element);
+        prims.remove_element(element);
     }
     (list_next,prims)
 }
 
 fn calculate_term_full(termlist: Vec<Term>){
-    let mut primimplikanten :Vec<Term> = vec![];
+    let mut primimplikanten :Primimplicants = Primimplicants::new();
     let mut current_list:List = List::new();
     current_list.insert_vec(termlist);
-    println!("{}",current_list.empty());
     while !current_list.empty() {
 
         current_list.pretty_print();
         let (result_list,prims) = transform_list(&current_list);
         current_list = result_list;
-        for implicant in prims{
-            primimplikanten.push(implicant);
-        }
-
-        /*
-        //Enter Drücken für jedes mal stoppen
-        let mut eingabe = String::new();
-        io::stdin()
-            .read_line(&mut eingabe)
-            .expect("Eingabe fehlgeschlagen");
-
-        if !eingabe.trim().is_empty() && eingabe.trim() != " " {
-            println!("Bitte gib eine leere Zeile ein.");
-        }*/
+        primimplikanten.append_prims(prims);
     }
-    pretty_print(&primimplikanten);
+    primimplikanten.pretty_print();
 
 }
 
