@@ -110,6 +110,7 @@ impl List {
         return true;
     }
 }
+#[derive(Debug, Clone,PartialEq, Eq)]
 struct Primimplicants(
     Vec<Term>
 );
@@ -138,6 +139,8 @@ impl Primimplicants {
         for term in &self.0 {
             term.pretty_print();
         }
+        println!("--------------");
+        println!();
     }
     fn len(&self) -> usize {
         self.0.len()
@@ -155,6 +158,91 @@ impl Table {
         )
 
     }
+    fn pretty_print(&self) {
+        for row in &self.0 {
+            println!("{:?}",row);
+        }
+    }
+    fn insert(&mut self, prims: Primimplicants,all:Vec<Term>) {
+        let mut row_num = 0;
+        for prim in prims.0 {
+            let positions = pos_in_all(prim,all.clone());
+            for position in positions {
+                self.0[row_num][position] = 'x';
+            }
+            row_num += 1;
+        }
+    }
+    fn mark_essential(&mut self) {
+        let mut column_counts = vec![vec![]; self.0[0].len()];
+        let mut row_num = 0;
+        for row in &self.0.clone() {
+            let mut element_num = 0;
+            for element in row{
+                if *element == 'x'{
+                    column_counts[element_num].push(row_num);
+                }
+                element_num += 1;
+            }
+            row_num += 1;
+        }
+        for (i,row) in column_counts.into_iter().enumerate() {
+            if row.len() == 1{
+                self.0[row[0]][i] = 'O';
+
+            }
+        }
+    }
+    fn cleanup(&mut self) {
+        let mut safe = vec![];
+        let mut row_num = 0;
+        for (i,row) in self.0.clone().iter().enumerate() {
+            if row.contains(&'O') {
+                safe.push(i);
+                self.0[row_num].iter_mut().for_each(|x| if *x == 'x' { *x = 'o' });
+            }
+            row_num += 1;
+        }
+        println!("{:?}",safe);
+        let mut to_delete = vec![];
+        for row in safe {
+            for (i,element) in self.0[row].clone().iter().enumerate() {
+                if *element == 'O' || *element == 'o'{
+                    to_delete.push(i);
+                }
+
+            }
+        }
+        for (row_num,row) in self.0.clone().iter().enumerate() {
+            for (i,element) in row.clone().iter().enumerate() {
+                if to_delete.contains(&i) {
+                    if *element =='x' {
+                        self.0[row_num][i] = '/'
+                    }
+                }
+            }
+
+        }
+        println!("{:?}",to_delete);
+    }
+}
+fn prim_meets_term(prim:Term,term:Term)->bool{
+    for i in 0..(prim.len()){
+        if term[i] == Bit::Zero && prim[i] == Bit::One || term[i] == Bit::One && prim[i] == Bit::Zero {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn pos_in_all(term: Term,all:Vec<Term>) -> Vec<usize> {
+    let mut positions:Vec<usize> = Vec::new();
+    for (i, compare_to) in all.iter().enumerate(){
+        if prim_meets_term(compare_to.clone(),term.clone()){
+            positions.push(i);
+        }
+    }
+    return positions;
 }
 
 
@@ -222,8 +310,13 @@ fn calculate_prims_full(termlist: Vec<Term>) {
     }
     primimplikanten.pretty_print();
 
-    let tabelle = Table::new(termlist,primimplikanten);
-    println!("{:?}", tabelle);
+    let mut tabelle = Table::new(termlist.clone(),primimplikanten.clone());
+    //tabelle.pretty_print();
+    tabelle.insert(primimplikanten,termlist.clone());
+    tabelle.mark_essential();
+    tabelle.cleanup();
+    tabelle.pretty_print();
+
 }
 
 
@@ -232,8 +325,8 @@ fn main(){
     let term2 = Term::new(vec![0,0,1,1]);
     let term3 = Term::new(vec![0,1,0,1]);
     let term4 = Term::new(vec![1,0,1,0]);
-    let term5 = Term::new(vec![1,1,0,0]);
-    let term6 = Term::new(vec![1,0,1,1]);
+    let term5 = Term::new(vec![1,0,1,1]);
+    let term6 = Term::new(vec![1,1,0,0]);
     let term7 = Term::new(vec![1,1,0,1]);
     let term8 = Term::new(vec![1,1,1,0]);
     let term9 = Term::new(vec![1,1,1,1]);
