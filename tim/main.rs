@@ -1,4 +1,5 @@
 use std::ops::Index;
+use std::io;
 
 #[derive(PartialEq,Debug,Eq,Clone)]
 enum Bit{
@@ -31,6 +32,17 @@ impl Term {
     fn len(&self) -> usize {
         self.0.len()
     }
+    fn pretty_print(&self) {
+        let mut text = String::new();
+        for bit in &self.0 {
+            match bit {
+                Bit::Zero => text.push('0'),
+                Bit::One => text.push('1'),
+                Bit::DontCare => text.push('_'),
+            }
+        }
+        println!("{}", text);
+    }
 }
 impl<'a> IntoIterator for &'a Term {
     type Item = &'a Bit;
@@ -60,7 +72,7 @@ impl List {
         )
     }
     fn insert(&mut self, term: Term) {
-        while self.0.len() < term.len() {
+        while self.0.len() <= term.len() {
             self.0.push(vec![]);
         }
         let mut count = 0;
@@ -69,12 +81,10 @@ impl List {
                 count += 1;
             }
         }
-        println!("{:?} in {:?}", term, self);
-        self.0[count].push(term);
+        if !self.0[count].contains(&term) {
+            self.0[count].push(term);
+        }
 
-    }
-    fn len(&self) -> usize {
-        self.0.len()
     }
     fn insert_vec(&mut self, terms: Vec<Term>) {
         for term in terms {
@@ -87,31 +97,17 @@ impl List {
         for (i, group) in self.0.iter().enumerate(){
             println!("Gruppe {i}");
             for term in group {
-                println!("{:?}",term);
+                term.pretty_print();
             }
         }
     }
-}
-#[derive(Debug)]
-struct Primimplicants(
-    Vec<Term>,
-);
-impl Primimplicants {
-    fn new() -> Self {
-        Primimplicants(vec![])
-    }
-    fn insert(&mut self, term: Term) {
-        if !self.0.contains(&term) {
-            self.0.push(term);
+    fn empty(&self) -> bool {
+        for term in self.0.iter() {
+            if term.len() != 0 {
+                return false;
+            }
         }
-    }
-    fn insert_vec(&mut self, terms: Vec<Term>) {
-        for term in terms {
-            self.insert(term);
-        }
-    }
-    fn remove(&mut self, term_remove: &Term) {
-        self.0.retain(|term| term != term_remove);
+        return true;
     }
 }
 
@@ -130,6 +126,11 @@ fn check_1diff_same(term1: Vec<Bit>, term2: Vec<Bit>) -> Option<usize> {
         different_index
     } else {
         None
+    }
+}
+fn pretty_print(terms: &Vec<Term>) {
+    for term in terms {
+        term.pretty_print();
     }
 }
 
@@ -166,13 +167,28 @@ fn calculate_term_full(termlist: Vec<Term>){
     let mut primimplikanten :Vec<Term> = vec![];
     let mut current_list:List = List::new();
     current_list.insert_vec(termlist);
-    while current_list.len() > 0 {
-        let (current_list,prims) = transform_list(&current_list);
+    println!("{}",current_list.empty());
+    while !current_list.empty() {
+
+        current_list.pretty_print();
+        let (result_list,prims) = transform_list(&current_list);
+        current_list = result_list;
         for implicant in prims{
             primimplikanten.push(implicant);
         }
+
+        /*
+        //Enter Drücken für jedes mal stoppen
+        let mut eingabe = String::new();
+        io::stdin()
+            .read_line(&mut eingabe)
+            .expect("Eingabe fehlgeschlagen");
+
+        if !eingabe.trim().is_empty() && eingabe.trim() != " " {
+            println!("Bitte gib eine leere Zeile ein.");
+        }*/
     }
-    println!("{:?}", primimplikanten);
+    pretty_print(&primimplikanten);
 
 }
 
@@ -191,33 +207,5 @@ fn main(){
     let all_terms = vec![term1,term2,term3,term4,term5,term6,term7,term8,term9,];
     calculate_term_full(all_terms);
 
-/*
-    let mut list1 = List::new();
-    list1.insert(term1);
-    list1.insert(term2);
-    list1.insert(term3);
-    list1.insert(term4);
-    list1.insert(term5);
-    list1.insert(term6);
-    list1.insert(term7);
-    list1.insert(term8);
-    list1.insert(term9);
 
-    list1.pretty_print();
-    //println!("{:?}", list1);
-
-
-    let (list2,prim1) = transform_list(list1);
-    list2.pretty_print();
-    let (list3,prim2) = transform_list(list2);
-    list3.pretty_print();
-    let (list4,prim3) = transform_list(list3);
-    list4.pretty_print();
-    println!("-------");
-    println!("Prims");
-    println!("{:?}",prim1);
-    println!("{:?}",prim2);
-    println!("{:?}",prim3);
-
-*/
 }
