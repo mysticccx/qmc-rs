@@ -110,6 +110,7 @@ impl List {
         return true;
     }
 }
+#[derive(Debug, Clone,PartialEq, Eq)]
 struct Primimplicants(
     Vec<Term>
 );
@@ -138,6 +139,8 @@ impl Primimplicants {
         for term in &self.0 {
             term.pretty_print();
         }
+        println!("--------------");
+        println!();
     }
     fn len(&self) -> usize {
         self.0.len()
@@ -155,6 +158,39 @@ impl Table {
         )
 
     }
+    fn pretty_print(&self) {
+        for row in &self.0 {
+            println!("{:?}",row);
+        }
+    }
+    fn insert(&mut self, prims: Primimplicants,all:Vec<Term>) {
+        let mut row_num = 0;
+        for prim in prims.0 {
+            let positions = pos_in_all(prim,all.clone());
+            for position in positions {
+                self.0[row_num][position] = 'x';
+            }
+            row_num += 1;
+        }
+    }
+}
+fn prim_meets_term(prim:Term,term:Term)->bool{
+    for i in 0..(prim.len()){
+        if term[i] == Bit::Zero && prim[i] == Bit::One || term[i] == Bit::One && prim[i] == Bit::Zero {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn pos_in_all(term: Term,all:Vec<Term>) -> Vec<usize> {
+    let mut positions:Vec<usize> = Vec::new();
+    for (i, compare_to) in all.iter().enumerate(){
+        if prim_meets_term(compare_to.clone(),term.clone()){
+            positions.push(i);
+        }
+    }
+    return positions;
 }
 
 
@@ -222,8 +258,10 @@ fn calculate_prims_full(termlist: Vec<Term>) {
     }
     primimplikanten.pretty_print();
 
-    let tabelle = Table::new(termlist,primimplikanten);
-    println!("{:?}", tabelle);
+    let mut tabelle = Table::new(termlist.clone(),primimplikanten.clone());
+    //tabelle.pretty_print();
+    tabelle.insert(primimplikanten,termlist.clone());
+    tabelle.pretty_print();
 }
 
 
