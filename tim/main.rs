@@ -167,11 +167,18 @@ impl Table {
     fn pretty_print(&self) {
         println!("--------------");
         for row in &self.content {
-            println!("{:?}",row);
+            print!("[");
+            for element in row {
+                print!(" {} |", element);
+            }
+            print!("]");
+            println!();
+            //println!("{:?}",row);
         }
         println!("--------------");
     }
     fn insert(&mut self) {
+        println!("Insert all into matrix");
         let mut row_num = 0;
         for prim in self.rows.clone() {
             let positions = pos_in_all(prim,self.columns.clone());
@@ -182,6 +189,7 @@ impl Table {
         }
     }
     fn mark_essential(&mut self){
+        println!("Mark essential elements");
         let mut column_counts = vec![vec![]; self.content[0].len()];
         let mut row_num = 0;
         for row in &self.content.clone() {
@@ -202,8 +210,9 @@ impl Table {
         }
     }
     fn cleanup(&mut self) {
+        println!("Remove all unnecessary rows ans columns");
         let mut safe = vec![];
-        //ersezt jedes x->o in der zeile, wo ein Essenzieller Term drin ist
+        //ersetzt jedes x->o in der zeile, wo ein Essenzieller Term drin ist
         let mut row_num = 0;
         for (i,row) in self.content.clone().iter().enumerate() {
             if row.contains(&'O') {
@@ -259,6 +268,7 @@ impl Table {
 
     }
     fn row_dominance(&mut self) {
+        println!("Execute row dominance");
         let mut dominated = vec![]; //gibt an, welche Zeilenindizes von einer anderen Zeile dominiert werden
         for idx_1 in 0..self.content.len() {
             for idx_2 in (idx_1 + 1)..self.content.len() {
@@ -281,6 +291,7 @@ impl Table {
         }
     }
     fn col_dominance(&mut self) {
+        println!("Execute column dominance");
         let mut dominates = vec![];
         for idx_1 in 0..self.content[0].len() {
             for idx_2 in (idx_1 + 1)..self.content[0].len() {
@@ -319,6 +330,8 @@ impl Table {
         }
     }
     fn print_results(&mut self) {
+        println!();
+        println!("Final Minterms:");
         for term in self.essential.clone().into_iter().rev() {
             term.pretty_print();
         }
