@@ -145,38 +145,49 @@ impl Primimplicants {
     fn len(&self) -> usize {
         self.0.len()
     }
+    fn get(&self, index: usize) -> Term {
+        self.0[index].clone()
+    }
 }
 #[derive(Debug)]
-struct Table(
-    Vec<Vec<char>>,
-);
+struct Table {
+    content: Vec<Vec<char>>,
+    columns: Vec<Term>,
+    rows: Vec<Term>,
+    essential: Vec<Term>,
+}
 
 impl Table {
     fn new(all:Vec<Term>, prims:Primimplicants) -> Self {
-        Table(
-            vec![vec![' ';all.len()];prims.len()]
-        )
+        Table {
+            content: vec![vec![' '; all.len()]; prims.len()],
+            columns: all.clone(),
+            rows: prims.0.clone(),
+            essential: Vec::new(),
+        }
 
     }
     fn pretty_print(&self) {
-        for row in &self.0 {
+        println!("--------------");
+        for row in &self.content {
             println!("{:?}",row);
         }
+        println!("--------------");
     }
-    fn insert(&mut self, prims: Primimplicants,all:Vec<Term>) {
+    fn insert(&mut self) {
         let mut row_num = 0;
-        for prim in prims.0 {
-            let positions = pos_in_all(prim,all.clone());
+        for prim in self.rows.clone() {
+            let positions = pos_in_all(prim,self.columns.clone());
             for position in positions {
-                self.0[row_num][position] = 'x';
+                self.content[row_num][position] = 'x';
             }
             row_num += 1;
         }
     }
-    fn mark_essential(&mut self) {
-        let mut column_counts = vec![vec![]; self.0[0].len()];
+    fn mark_essential(&mut self){
+        let mut column_counts = vec![vec![]; self.content[0].len()];
         let mut row_num = 0;
-        for row in &self.0.clone() {
+        for row in &self.content.clone() {
             let mut element_num = 0;
             for element in row{
                 if *element == 'x'{
@@ -188,42 +199,67 @@ impl Table {
         }
         for (i,row) in column_counts.into_iter().enumerate() {
             if row.len() == 1{
-                self.0[row[0]][i] = 'O';
+                self.content[row[0]][i] = 'O';
 
             }
         }
     }
     fn cleanup(&mut self) {
         let mut safe = vec![];
+        //ersezt jedes x->o in der zeile, wo ein Essenzieller Term drin ist
         let mut row_num = 0;
-        for (i,row) in self.0.clone().iter().enumerate() {
+        for (i,row) in self.content.clone().iter().enumerate() {
             if row.contains(&'O') {
                 safe.push(i);
-                self.0[row_num].iter_mut().for_each(|x| if *x == 'x' { *x = 'o' });
+                self.content[row_num].iter_mut().for_each(|x| if *x == 'x' { *x = 'o' });
             }
             row_num += 1;
         }
-        println!("{:?}",safe);
+        //speichert jede Spalte, in der kein O/o ist
         let mut to_delete = vec![];
-        for row in safe {
-            for (i,element) in self.0[row].clone().iter().enumerate() {
+        for row in safe.clone() {
+            for (i,element) in self.content[row].clone().iter().enumerate() {
                 if *element == 'O' || *element == 'o'{
-                    to_delete.push(i);
+                    if !to_delete.contains(&i) {
+                        to_delete.push(i);
+                    }
                 }
 
             }
         }
-        for (row_num,row) in self.0.clone().iter().enumerate() {
+        to_delete.sort();
+
+        //kreuzt alle x aus, die von O/o abgedeckt sind
+        for (row_num,row) in self.content.clone().iter().enumerate() {
             for (i,element) in row.clone().iter().enumerate() {
                 if to_delete.contains(&i) {
                     if *element =='x' {
-                        self.0[row_num][i] = '/'
+                        self.content[row_num][i] = '/'
                     }
                 }
             }
 
         }
         println!("{:?}",to_delete);
+
+        //speichere essenzielle terme
+        for term in &safe{
+            self.essential.push(self.rows[*term].clone());
+        }
+
+        //entferne essenzielle reihen
+        for i in safe.iter().rev() {
+            self.rows.remove(*i);
+            self.content.remove(*i);
+        }
+        for &i in to_delete.iter().rev() {
+            for row in &mut self.content {
+                row.remove(i);
+            }
+
+            self.columns.remove(i);
+        }
+
     }
 }
 fn prim_meets_term(prim:Term,term:Term)->bool{
@@ -312,10 +348,14 @@ fn calculate_prims_full(termlist: Vec<Term>) {
 
     let mut tabelle = Table::new(termlist.clone(),primimplikanten.clone());
     //tabelle.pretty_print();
-    tabelle.insert(primimplikanten,termlist.clone());
+    //tabelle.insert(primimplikanten.clone(),termlist.clone());
+    tabelle.insert();
+    tabelle.pretty_print();
     tabelle.mark_essential();
+    tabelle.pretty_print();
     tabelle.cleanup();
     tabelle.pretty_print();
+    println!("{:?}",tabelle.essential);
 
 }
 
