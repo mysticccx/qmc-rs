@@ -240,7 +240,7 @@ impl Table {
             }
 
         }
-        println!("{:?}",to_delete);
+        //println!("{:?}",to_delete);
 
         //speichere essenzielle terme
         for term in &safe{
@@ -261,6 +261,71 @@ impl Table {
         }
 
     }
+    fn row_dominance(&mut self) {
+        let mut dominated = vec![]; //gibt an, welche Zeilenindizes von einer anderen Zeile dominiert werden
+        for idx_1 in 0..self.content.len() {
+            for idx_2 in (idx_1 + 1)..self.content.len() {
+                if let Some(relation) = row_dom(self.content[idx_1].clone(), self.content[idx_2].clone()){
+                    if relation[0]==1{
+                        dominated.push(idx_1);
+                    }
+                    if relation[1]==1{
+                        dominated.push(idx_2);
+                    }
+
+                }
+
+            }
+        }
+        dominated.sort();
+        for idx_remove in dominated.iter().rev() {
+            self.content.remove(*idx_remove);
+            self.rows.remove(*idx_remove);
+        }
+    }
+    fn col_dominance(&mut self) {
+        let mut dominated = vec![];
+        for idx_1 in 0..self.content[0].len() {
+            for idx_2 in (idx_1 + 1)..self.content[0].len() {
+                let mut vec_a = Vec::new();
+                let mut vec_b = Vec::new();
+                for row in &self.content {
+                    vec_a.push(row[idx_1]);
+                }
+                for row in &self.content {
+                    vec_b.push(row[idx_2]);
+                }
+                col_dom(vec_a, vec_b)
+
+            }
+        }
+    }
+}
+fn row_dom(row_a:Vec<char>, row_b:Vec<char>) -> Option<[u8; 2]>{
+    let mut combined:Vec<char> = vec![' ';row_a.len()];
+    for (idx,character) in row_a.iter().enumerate().clone(){
+        if *character == 'x'{
+            combined[idx] = 'x';
+        }
+    }
+    for (idx,character) in row_b.iter().enumerate().clone(){
+        if *character == 'x'{
+            combined[idx] = 'x';
+        }
+    }
+    if combined != row_a && combined == row_b {
+        println!("{:?} dominiert {:?}",row_b, row_a );
+        return Some([1, 0]);
+    }
+    if combined != row_b && combined == row_a {
+        println!("{:?} dominiert {:?}",row_a, row_b );
+        return Some([0, 1]);
+    }
+    return None
+}
+
+fn col_dom(col_a:Vec<char>, col_b:Vec<char>) -> Option<[u8; 2]>{
+    todo!("not implemented yet")
 }
 fn prim_meets_term(prim:Term,term:Term)->bool{
     for i in 0..(prim.len()){
@@ -338,7 +403,6 @@ fn calculate_prims_full(termlist: Vec<Term>) {
     let mut current_list:List = List::new();
     current_list.insert_vec(termlist.clone());
     while !current_list.empty() {
-
         current_list.pretty_print();
         let (result_list,prims) = transform_list(&current_list);
         current_list = result_list;
@@ -347,15 +411,17 @@ fn calculate_prims_full(termlist: Vec<Term>) {
     primimplikanten.pretty_print();
 
     let mut tabelle = Table::new(termlist.clone(),primimplikanten.clone());
-    //tabelle.pretty_print();
-    //tabelle.insert(primimplikanten.clone(),termlist.clone());
     tabelle.insert();
     tabelle.pretty_print();
     tabelle.mark_essential();
     tabelle.pretty_print();
     tabelle.cleanup();
     tabelle.pretty_print();
-    println!("{:?}",tabelle.essential);
+    //println!("{:?}",tabelle.rows);
+    //println!("{:?}",tabelle.columns);
+    println!("current essential: {:?}",tabelle.essential);
+    tabelle.row_dominance();
+    tabelle.pretty_print();
 
 }
 
