@@ -215,7 +215,6 @@ impl Table {
             }
             row_num += 1;
         }
-        //println!("{:?}",safe);
         //speichert jede Spalte, in der kein O/o ist
         let mut to_delete = vec![];
         for row in safe.clone() {
@@ -244,7 +243,6 @@ impl Table {
         println!("{:?}",to_delete);
 
         //speichere essenzielle terme
-        //let mut fix_prims = Primimplicants::new();
         for term in &safe{
             self.essential.push(self.rows[*term].clone());
         }
@@ -254,25 +252,13 @@ impl Table {
             self.rows.remove(*i);
             self.content.remove(*i);
         }
-        //rintln!("{:?}",self.rows);
-
-        //enfrerne Spalten ohne x
-
         for &i in to_delete.iter().rev() {
             for row in &mut self.content {
-                //if i < row.len() {
-                    row.remove(i);
-                //}
+                row.remove(i);
             }
 
             self.columns.remove(i);
         }
-        //for i in to_delete.iter().rev() {
-            //println!("{i}");
-            //println!("{:?}",self.columns);
-            //if i < row.len() {
-            //}
-        //}
 
     }
 }
